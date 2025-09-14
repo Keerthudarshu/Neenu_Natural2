@@ -1,91 +1,91 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Image from '../../../components/AppImage';
-import Icon from '../../../components/AppIcon';
-import Button from '../../../components/ui/Button';
+// import Image from '../../../components/AppImage';
+// import Icon from '../../../components/AppIcon';
+// import Button from '../../../components/ui/Button';
 
 const BestsellersCarousel = ({ onAddToCart }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const bestsellers = [
-    {
-      id: 1,
-      name: "Traditional Mysore Pak",
-      originalPrice: 450,
-      salePrice: 399,
-      image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400&h=400&fit=crop",
-      rating: 4.8,
-      reviewCount: 124,
-      badges: ["Handmade", "No Palm Oil"],
-      weight: "250g",
-      inStock: true,
-      quickAdd: true
-    },
-    {
-      id: 2,
-      name: "Homemade Mango Pickle",
-      originalPrice: 320,
-      salePrice: 280,
-      image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
-      rating: 4.9,
-      reviewCount: 89,
-      badges: ["Organic", "Traditional Recipe"],
-      weight: "500g",
-      inStock: true,
-      quickAdd: true
-    },
-    {
-      id: 3,
-      name: "Coconut Laddu Box",
-      originalPrice: 380,
-      salePrice: 340,
-      image: "https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop",
-      rating: 4.7,
-      reviewCount: 156,
-      badges: ["Fresh Made", "No Preservatives"],
-      weight: "300g",
-      inStock: true,
-      quickAdd: true
-    },
-    {
-      id: 4,
-      name: "Spiced Cashew Mix",
-      originalPrice: 550,
-      salePrice: 495,
-      image: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?w=400&h=400&fit=crop",
-      rating: 4.6,
-      reviewCount: 78,
-      badges: ["Premium Quality", "Roasted Fresh"],
-      weight: "200g",
-      inStock: true,
-      quickAdd: true
-    },
-    {
-      id: 5,
-      name: "Pure Ghee",
-      originalPrice: 680,
-      salePrice: 620,
-      image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
-      rating: 4.9,
-      reviewCount: 203,
-      badges: ["A2 Cow Milk", "Chemical Free"],
-      weight: "500ml",
-      inStock: true,
-      quickAdd: true
-    },
-    {
-      id: 6,
-      name: "Sambar Powder",
-      originalPrice: 180,
-      salePrice: 160,
-      image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
-      rating: 4.8,
-      reviewCount: 92,
-      badges: ["Authentic Blend", "No Artificial Colors"],
-      weight: "100g",
-      inStock: true,
-      quickAdd: true
-    }
+    // {
+    //   id: 1,
+    //   name: "Traditional Mysore Pak",
+    //   originalPrice: 450,
+    //   salePrice: 399,
+    //   image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400&h=400&fit=crop",
+    //   rating: 4.8,
+    //   reviewCount: 124,
+    //   badges: ["Handmade", "No Palm Oil"],
+    //   weight: "250g",
+    //   inStock: true,
+    //   quickAdd: true
+    // },
+    // {
+    //   id: 2,
+    //   name: "Homemade Mango Pickle",
+    //   originalPrice: 320,
+    //   salePrice: 280,
+    //   image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
+    //   rating: 4.9,
+    //   reviewCount: 89,
+    //   badges: ["Organic", "Traditional Recipe"],
+    //   weight: "500g",
+    //   inStock: true,
+    //   quickAdd: true
+    // },
+    // {
+    //   id: 3,
+    //   name: "Coconut Laddu Box",
+    //   originalPrice: 380,
+    //   salePrice: 340,
+    //   image: "https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=400&fit=crop",
+    //   rating: 4.7,
+    //   reviewCount: 156,
+    //   badges: ["Fresh Made", "No Preservatives"],
+    //   weight: "300g",
+    //   inStock: true,
+    //   quickAdd: true
+    // },
+    // {
+    //   id: 4,
+    //   name: "Spiced Cashew Mix",
+    //   originalPrice: 550,
+    //   salePrice: 495,
+    //   image: "https://images.unsplash.com/photo-1599490659213-e2b9527bd087?w=400&h=400&fit=crop",
+    //   rating: 4.6,
+    //   reviewCount: 78,
+    //   badges: ["Premium Quality", "Roasted Fresh"],
+    //   weight: "200g",
+    //   inStock: true,
+    //   quickAdd: true
+    // },
+    // {
+    //   id: 5,
+    //   name: "Pure Ghee",
+    //   originalPrice: 680,
+    //   salePrice: 620,
+    //   image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
+    //   rating: 4.9,
+    //   reviewCount: 203,
+    //   badges: ["A2 Cow Milk", "Chemical Free"],
+    //   weight: "500ml",
+    //   inStock: true,
+    //   quickAdd: true
+    // },
+    // {
+    //   id: 6,
+    //   name: "Sambar Powder",
+    //   originalPrice: 180,
+    //   salePrice: 160,
+    //   image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=400&h=400&fit=crop",
+    //   rating: 4.8,
+    //   reviewCount: 92,
+    //   badges: ["Authentic Blend", "No Artificial Colors"],
+    //   weight: "100g",
+    //   inStock: true,
+    //   quickAdd: true
+    // }
   ];
 
   const itemsPerSlide = {
@@ -127,17 +127,17 @@ const BestsellersCarousel = ({ onAddToCart }) => {
       <div className="container mx-auto px-4">
         {/* Section Header */}
         <div className="flex items-center justify-between mb-8">
-          <div>
+          {/* <div>
             <h2 className="font-heading font-bold text-3xl lg:text-4xl text-foreground mb-2">
               Bestsellers
             </h2>
             <p className="font-body text-muted-foreground">
               Most loved products by our customers
             </p>
-          </div>
+          </div> */}
           
           {/* Navigation Arrows - Desktop */}
-          <div className="hidden lg:flex items-center space-x-2">
+          {/* <div className="hidden lg:flex items-center space-x-2">
             <button
               onClick={prevSlide}
               className="w-10 h-10 rounded-full border border-border bg-card hover:bg-muted transition-colors duration-200 flex items-center justify-center"
@@ -152,7 +152,7 @@ const BestsellersCarousel = ({ onAddToCart }) => {
             >
               <Icon name="ChevronRight" size={20} />
             </button>
-          </div>
+          </div> */}
         </div>
 
         {/* Products Carousel */}
@@ -297,9 +297,9 @@ const BestsellersCarousel = ({ onAddToCart }) => {
         {/* View All Link */}
         <div className="text-center mt-8">
           <Link to="/product-collection-grid?filter=bestsellers">
-            <Button variant="outline" iconName="ArrowRight" iconPosition="right">
+            {/* <Button variant="outline" iconName="ArrowRight" iconPosition="right">
               View All Bestsellers
-            </Button>
+            </Button> */}
           </Link>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import dataService from '../../services/dataService';
+import userApi from '../../services/userApi';
+import orderApi from '../../services/orderApi';
 import Header from '../../components/ui/Header';
 import DashboardSidebar from './components/DashboardSidebar';
 import DashboardOverview from './components/DashboardOverview';
@@ -36,27 +38,12 @@ const UserAccountDashboard = () => {
     }
   }, [authUser, loading, navigate]);
 
-  // Only use authenticated user data - no fallback data
-  const [user, setUser] = useState({
-    id: authUser?.id,
-    name: authUser?.name || authUser?.email,
-    email: authUser?.email,
-    phone: authUser?.phone,
-    dateOfBirth: authUser?.dateOfBirth,
-    gender: authUser?.gender,
-    memberSince: authUser?.memberSince,
-    totalOrders: authUser?.totalOrders || 0,
-    totalSpent: authUser?.totalSpent || 0,
-    totalSaved: authUser?.totalSaved || 0,
-    loyaltyPoints: authUser?.loyaltyPoints || 0,
-    cartItemCount: getCartItemCount(),
-    wishlistCount: authUser?.wishlistCount || 0,
-    lastPasswordChange: authUser?.lastPasswordChange
-  });
+  // Only use authenticated user data - fetch profile from backend
+  const [user, setUser] = useState(null);
 
   // Calculate real user stats from orders
   useEffect(() => {
-    if (orders.length > 0) {
+    if (Array.isArray(orders) && orders.length > 0) {
       const totalSpent = orders.reduce((sum, order) => sum + (parseFloat(order.total) || 0), 0);
       const totalSaved = orders.reduce((sum, order) => sum + (parseFloat(order.discount) || 0), 0);
       const loyaltyPoints = Math.floor(totalSpent * 0.1); // 10% of spending as points
@@ -72,72 +59,70 @@ const UserAccountDashboard = () => {
     }
   }, [orders, getCartItemCount]);
 
-  // Update user data when authUser changes
+  // Fetch user profile from backend when logged in
   useEffect(() => {
-    if (authUser) {
-      setUser({
-        id: authUser.id || 1,
-        name: authUser.name || authUser.email || "Guest User",
-        email: authUser.email || "guest@example.com",
-        phone: authUser.phone || "+91 9876543210",
-        dateOfBirth: authUser.dateOfBirth || "1990-05-15",
-        gender: authUser.gender || "Not specified",
-        memberSince: authUser.memberSince || "January 2023",
-        totalOrders: authUser.totalOrders || 0,
-        totalSpent: authUser.totalSpent || "0",
-        totalSaved: authUser.totalSaved || "0",
-        loyaltyPoints: authUser.loyaltyPoints || 0,
-        wishlistCount: authUser.wishlistCount || 0,
-        lastPasswordChange: authUser.lastPasswordChange || "Not set"
-      });
-    }
-  }, [authUser]);
-
-  // Load user orders
-  useEffect(() => {
-    const loadUserOrders = () => {
+    const loadProfile = async () => {
       try {
-        const userOrders = dataService.getOrdersByUserId(user?.id);
-        console.log('Loaded user orders:', userOrders);
-        setOrders(userOrders);
+        if (!authUser?.email) return;
+        const profile = await userApi.getProfile(authUser.email);
+        setUser({
+          id: profile?.id,
+          name: profile?.name || authUser?.name || authUser?.email,
+          email: profile?.email || authUser?.email,
+          phone: profile?.phone,
+          dateOfBirth: profile?.dateOfBirth,
+          gender: profile?.gender,
+          memberSince: profile?.memberSince,
+          totalOrders: profile?.totalOrders || 0,
+          totalSpent: profile?.totalSpent || 0,
+          totalSaved: profile?.totalSaved || 0,
+          loyaltyPoints: profile?.loyaltyPoints || 0,
+          cartItemCount: getCartItemCount(),
+          wishlistCount: authUser?.wishlistCount || 0,
+          lastPasswordChange: profile?.lastPasswordChange
+        });
+      } catch (e) {
+        console.error('Failed to load profile', e);
+      }
+    };
+    loadProfile();
+  }, [authUser, getCartItemCount]);
+
+  // Load user orders from backend API
+  useEffect(() => {
+    const loadUserOrders = async () => {
+      try {
+        if (user?.email) {
+          const userOrders = await orderApi.getUserOrders(user.email);
+          console.log('Loaded user orders:', userOrders);
+          setOrders(userOrders || []);
+        }
       } catch (error) {
         console.error('Error loading user orders:', error);
         setOrders([]);
       }
     };
 
-    if (user?.id) {
+    if (user?.email) {
       loadUserOrders();
     }
-  }, [user?.id]);
+  }, [user?.email]);
 
-  // Mock addresses data
-  const [addresses, setAddresses] = useState([
-    {
-      id: 1,
-      name: "Priya Sharma",
-      phone: "+91 9876543210",
-      street: "123, MG Road, Koramangala",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pincode: "560034",
-      landmark: "Near Forum Mall",
-      addressType: "Home",
-      isDefault: true
-    },
-    {
-      id: 2,
-      name: "Priya Sharma",
-      phone: "+91 9876543210",
-      street: "456, Brigade Road, Commercial Street",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pincode: "560001",
-      landmark: "Opposite Metro Station",
-      addressType: "Work",
-      isDefault: false
-    }
-  ]);
+  // Addresses from backend
+  const [addresses, setAddresses] = useState([]);
+  useEffect(() => {
+    const loadAddresses = async () => {
+      try {
+        if (!authUser?.email) return;
+        const list = await userApi.getAddresses(authUser.email);
+        setAddresses(Array.isArray(list) ? list : []);
+      } catch (e) {
+        console.error('Failed to load addresses', e);
+        setAddresses([]);
+      }
+    };
+    loadAddresses();
+  }, [authUser?.email]);
 
   // Mock wishlist data
   const [wishlistItems, setWishlistItems] = useState([
@@ -249,26 +234,31 @@ const UserAccountDashboard = () => {
     console.log('Profile updated:', updatedData);
   };
 
-  const handleAddAddress = (addressData) => {
-    const newAddress = {
-      id: Date.now(),
-      ...addressData,
-      isDefault: addresses?.length === 0
-    };
-    setAddresses(prev => [...prev, newAddress]);
-    console.log('Address added:', newAddress);
+  const handleAddAddress = async (addressData) => {
+    try {
+      const saved = await userApi.addAddress(authUser.email, addressData);
+      setAddresses(prev => [...prev, saved]);
+    } catch (e) {
+      console.error('Add address failed', e);
+    }
   };
 
-  const handleUpdateAddress = (id, updatedData) => {
-    setAddresses(prev => prev?.map(addr => 
-      addr?.id === id ? { ...addr, ...updatedData } : addr
-    ));
-    console.log('Address updated:', id, updatedData);
+  const handleUpdateAddress = async (id, updatedData) => {
+    try {
+      const saved = await userApi.updateAddress(authUser.email, id, updatedData);
+      setAddresses(prev => prev?.map(addr => addr?.id === id ? saved : addr));
+    } catch (e) {
+      console.error('Update address failed', e);
+    }
   };
 
-  const handleDeleteAddress = (id) => {
-    setAddresses(prev => prev?.filter(addr => addr?.id !== id));
-    console.log('Address deleted:', id);
+  const handleDeleteAddress = async (id) => {
+    try {
+      await userApi.deleteAddress(authUser.email, id);
+      setAddresses(prev => prev?.filter(addr => addr?.id !== id));
+    } catch (e) {
+      console.error('Delete address failed', e);
+    }
   };
 
   const handleSetDefaultAddress = (id) => {

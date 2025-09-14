@@ -623,6 +623,39 @@ const products = [
 ];
 
 const dataService = {
+  // Add a new product to backend
+  async addProduct(formData, isFormData = false) {
+    const res = await fetch('http://localhost:8080/api/admin/products', {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Failed to add product');
+    }
+    return await res.json();
+  },
+  async getAllUsers() {
+    const res = await fetch('http://localhost:8080/api/admin/users');
+    if (!res.ok) throw new Error('Failed to fetch users');
+    return await res.json();
+  },
+
+  // Update an existing product in backend (JSON only, no image update)
+  async updateProduct(productId, productData) {
+    const res = await fetch(`http://localhost:8080/api/admin/products/${productId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(productData),
+    });
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Failed to update product');
+    }
+    return await res.json();
+  },
   // Authentication methods
   authenticate(emailOrUsername, password) {
     console.log('Authenticating user:', emailOrUsername);
@@ -798,6 +831,9 @@ const dataService = {
   // Get categories
   async getCategories() {
     await delay(200);
+    const res = await fetch('http://localhost:8080/api/categories');
+    if (!res.ok) throw new Error('Failed to fetch categories');
+    const categories = await res.json();
     return { data: categories };
   },
 
