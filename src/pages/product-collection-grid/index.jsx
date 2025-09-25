@@ -10,12 +10,13 @@ import ProductGrid from './components/ProductGrid';
 import QuickViewModal from './components/QuickViewModal';
 import Button from '../../components/ui/Button';
 import dataService from '../../services/dataService';
-
+import productApi from '../../services/productApi';
+import apiClient from '../../services/api';
 
 const ProductCollectionGrid = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { addToCart, getCartItemCount, cartItems } = useCart();
+  const { addToCart, getCartItemCount, cartItems, addToWishlist, removeFromWishlist, isInWishlist, wishlistItems: wishlistState } = useCart();
 
   // State management
   const [products, setProducts] = useState([]);
@@ -25,9 +26,11 @@ const ProductCollectionGrid = () => {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const [currentSort, setCurrentSort] = useState('best-selling');
-  const [wishlistItems, setWishlistItems] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMoreProducts, setHasMoreProducts] = useState(true);
+
+  // Derive wishlist ids from CartContext to drive heart fill state
+  const wishlistItems = (wishlistState || []).map(w => w.id);
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -37,42 +40,87 @@ const ProductCollectionGrid = () => {
     brands: []
   });
 
-  // Initialize products and apply URL filters
+  // Resolve relative image URLs returned by backend to absolute URLs using API base
+  const resolveImageUrl = (p) => {
+    const candidate = p?.imageUrl || p?.image || p?.image_path || p?.thumbnailUrl;
+    if (!candidate) return '/assets/images/no_image.png';
+    if (candidate.startsWith('http://') || candidate.startsWith('https://') || candidate.startsWith('data:')) {
+      return candidate;
+    }
+    const base = apiClient?.defaults?.baseURL || '';
+    return candidate.startsWith('/') ? `${base}${candidate}` : `${base}/${candidate}`;
+  };
+
+  // Initialize products and apply URL filters (category, search)
   useEffect(() => {
     const loadProducts = async () => {
       try {
         setLoading(true);
-        // Load products from async service
-        const response = await dataService.getProducts();
-        const allProducts = response.data;
+        // Load products from backend API
+        let apiProducts = [];
+        try {
+          console.log('Fetching products from backend API...');
+          const res = await productApi.getAll();
+          // Spring Boot API returns array directly
+          apiProducts = Array.isArray(res) ? res : [];
+          console.log('Successfully loaded products from API:', apiProducts.length);
+        } catch (e) {
+          console.warn('Backend API failed, falling back to local data:', e?.message);
+          // Fallback to hardcoded data from dataService
+          const response = await dataService.getProducts();
+          apiProducts = response?.data || [];
+          console.log('Loaded products from fallback data:', apiProducts.length);
+        }
 
-        // Filter by category if specified in URL
-        const urlParams = new URLSearchParams(location.search);
-        const categoryParam = urlParams.get('category');
+        // Normalize backend products to UI shape
+        const normalizedProducts = apiProducts.map((p) => ({
+          id: p?.id,
+          name: p?.name || p?.title,
+          category: p?.category || p?.categoryId || p?.subcategory || 'misc',
+          subcategory: p?.subcategory,
+          brand: p?.brand || p?.manufacturer || 'Brand',
+          price: p?.price ?? p?.salePrice ?? p?.mrp ?? 0,
+          salePrice: p?.salePrice ?? p?.price ?? p?.mrp ?? 0,
+          originalPrice: p?.originalPrice ?? p?.mrp ?? p?.price ?? 0,
+          rating: p?.rating ?? p?.ratingValue ?? 0,
+          bestseller: Boolean(p?.bestseller),
+          image: resolveImageUrl(p),
+          description: p?.description || '',
+          // Include stock fields when present; treat missing as unlimited
+          stockQuantity: p?.stockQuantity ?? null,
+          inStock: p?.inStock !== false, // Default to true if not specified
+          weight: p?.weight || 'N/A'
+        }));
 
-        let filteredProducts = allProducts;
+        // Apply URL filters
+        const categoryParam = (searchParams.get('category') || '').toLowerCase();
+        const searchParamRaw = searchParams.get('search') || '';
+        const searchParam = searchParamRaw.toLowerCase();
+
+        let working = normalizedProducts;
         if (categoryParam) {
-          filteredProducts = allProducts.filter(product => 
-            product.category === categoryParam || product.subcategory === categoryParam
-          );
+          working = working.filter(p => String(p?.category || '').toLowerCase() === categoryParam);
+        }
+        if (searchParam) {
+          // Prefer exact name match; if none, fallback to substring contains
+          const exact = working.filter(p => String(p?.name || '').toLowerCase() === searchParam);
+          working = exact.length > 0 ? exact : working.filter(p => String(p?.name || '').toLowerCase().includes(searchParam));
         }
 
-        setProducts(filteredProducts);
-        
-        // Apply URL filters for sorting
-        const filter = searchParams?.get('filter');
-        if (filter === 'new-arrivals') {
-          setCurrentSort('newest');
-        }
+        setProducts(normalizedProducts);
+        setFilteredProducts(working);
       } catch (error) {
         console.error('Error loading products:', error);
+        // Set empty array as fallback
+        setProducts([]);
+        setFilteredProducts([]);
       } finally {
         setLoading(false);
       }
     };
 
     loadProducts();
-  }, [searchParams, location.search]); // Depend on location.search for category filtering
+  }, [location.search]); // Depend on location.search for category filtering
 
   // Filter and sort products
   useEffect(() => {
@@ -181,9 +229,10 @@ const ProductCollectionGrid = () => {
   const handleAddToCart = (product, variant = null, quantity = 1) => {
     const productToAdd = {
       id: product?.id,
+      productId: product?.id, // Add productId for API compatibility
       name: product?.name,
       image: product?.image,
-      price: variant?.salePrice || product?.salePrice,
+      price: variant?.price || product?.price, // Use 'price' instead of 'salePrice'
       originalPrice: variant?.originalPrice || product?.originalPrice,
       variant: variant?.weight || 'Default',
       category: product?.category,
@@ -196,13 +245,23 @@ const ProductCollectionGrid = () => {
     console.log('Added to cart:', productToAdd);
   };
 
-  const handleAddToWishlist = (productId) => {
-    setWishlistItems(prev => {
-      if (prev?.includes(productId)) {
-        return prev?.filter(id => id !== productId);
-      }
-      return [...prev, productId];
-    });
+  const handleAddToWishlist = (productOrId) => {
+    const product = typeof productOrId === 'object' ? productOrId : products.find(p => p.id === productOrId);
+    if (!product) return;
+    if (isInWishlist(product.id)) {
+      removeFromWishlist(product.id);
+    } else {
+      addToWishlist({
+        id: product.id,
+        name: product.name,
+        image: product.image,
+        price: product.price,
+        originalPrice: product.originalPrice,
+        // pass stock info when available
+        ...(product.stockQuantity !== undefined ? { stockQuantity: product.stockQuantity } : {}),
+        ...(product.inStock !== undefined ? { inStock: product.inStock } : {})
+      });
+    }
   };
 
   const breadcrumbItems = [

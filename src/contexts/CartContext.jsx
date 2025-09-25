@@ -1,5 +1,7 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useAuth } from './AuthContext';
+import cartApi from '../services/cartApi';
+import wishlistApi from '../services/wishlistApi';
 
 const CartContext = createContext({});
 
@@ -41,36 +43,46 @@ export const CartProvider = ({ children }) => {
     }, 3000);
   };
 
-  // Load cart from localStorage on mount
+  const { user } = useAuth();
+
+  // Load cart from backend for logged-in users; fallback to local for guests
   useEffect(() => {
-    const savedCart = localStorage.getItem('neenu_cart');
-    const savedForLater = localStorage.getItem('neenu_saved_items');
-    const savedWishlist = localStorage.getItem('neenu_wishlist');
-    
-    if (savedCart) {
-      try {
-        setCartItems(JSON.parse(savedCart));
-      } catch (error) {
-        console.error('Error loading cart:', error);
+    const init = async () => {
+      const savedForLater = localStorage.getItem('neenu_saved_items');
+      const savedWishlist = localStorage.getItem('neenu_wishlist');
+      if (savedForLater) {
+        try { setSavedItems(JSON.parse(savedForLater)); } catch {}
       }
-    }
-    
-    if (savedForLater) {
-      try {
-        setSavedItems(JSON.parse(savedForLater));
-      } catch (error) {
-        console.error('Error loading saved items:', error);
+      if (savedWishlist) {
+        try { setWishlistItems(JSON.parse(savedWishlist)); } catch {}
       }
-    }
-    
-    if (savedWishlist) {
-      try {
-        setWishlistItems(JSON.parse(savedWishlist));
-      } catch (error) {
-        console.error('Error loading wishlist:', error);
+      if (user?.email) {
+        try {
+          const serverCart = await cartApi.getCart(user.email);
+          setCartItems(serverCart.map(ci => ({
+            id: ci.productId,
+            name: ci.name,
+            image: ci.imageUrl,
+            price: ci.price,
+            originalPrice: ci.originalPrice || ci.price, // Fallback to price if no originalPrice
+            quantity: ci.quantity,
+            variant: 'Default'
+          })));
+        } catch {
+          const savedCart = localStorage.getItem('neenu_cart');
+          if (savedCart) {
+            try { setCartItems(JSON.parse(savedCart)); } catch {}
+          }
+        }
+      } else {
+        const savedCart = localStorage.getItem('neenu_cart');
+        if (savedCart) {
+          try { setCartItems(JSON.parse(savedCart)); } catch {}
+        }
       }
-    }
-  }, []);
+    };
+    init();
+  }, [user?.email]);
 
   // Save cart to localStorage whenever it changes
   useEffect(() => {
@@ -85,32 +97,124 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem('neenu_wishlist', JSON.stringify(wishlistItems));
   }, [wishlistItems]);
 
-  const addToCart = (product, quantity = 1) => {
+  // Load wishlist from backend for logged-in users
+  useEffect(() => {
+    const loadWishlist = async () => {
+      if (!user?.email) return;
+      try {
+        const items = await wishlistApi.getAll(user.email);
+        // Normalize to UI item shape
+        const normalized = (items || []).map(it => ({
+          id: it.productId,
+          name: it.productName,
+          image: it.productImage,
+          price: it.productPrice,
+          originalPrice: it.productPrice,
+          inStock: it.inStock !== false,
+          stockQuantity: it.stockQuantity ?? null,
+          category: it.category,
+          brand: it.brand,
+          addedDate: it.createdAt
+        }));
+        setWishlistItems(normalized);
+      } catch (e) {
+        // keep local storage fallback silently
+      }
+    };
+    loadWishlist();
+  }, [user?.email]);
+
+  const addToCart = async (product, quantity = 1) => {
     // Ensure price is a valid number
     const sanitizedProduct = {
       ...product,
       price: parseFloat(product.price) || 0,
-      originalPrice: parseFloat(product.originalPrice) || 0,
+      originalPrice: parseFloat(product.originalPrice) || parseFloat(product.price) || 0,
       quantity: parseInt(quantity) || 1
     };
 
-    setCartItems(prev => {
-      const existingItem = prev.find(item => item.id === sanitizedProduct.id);
-      if (existingItem) {
-        showNotification(`Updated ${sanitizedProduct.name} quantity in cart!`);
-        return prev.map(item =>
-          item.id === sanitizedProduct.id
-            ? { ...item, quantity: (parseInt(item.quantity) || 0) + (parseInt(quantity) || 1) }
-            : item
-        );
-      } else {
-        showNotification(`${sanitizedProduct.name} added to cart!`);
-        return [...prev, sanitizedProduct];
+    // Optional client-side stock checks if stock info is provided on product
+    const availableStock = (sanitizedProduct.stock ?? sanitizedProduct.stockQuantity ?? null);
+    if (availableStock !== null) {
+      if (parseInt(availableStock) <= 0) {
+        showNotification('This product is out of stock', 'error');
+        return;
       }
-    });
+      if (sanitizedProduct.quantity > parseInt(availableStock)) {
+        showNotification('Stock limit exceeded', 'error');
+        sanitizedProduct.quantity = parseInt(availableStock);
+      }
+    }
+
+    if (user?.email) {
+      try {
+        const apiResponse = await cartApi.add(user.email, { productId: sanitizedProduct.productId || sanitizedProduct.id, quantity: sanitizedProduct.quantity });
+        
+        // Update cart with API response data
+        setCartItems(prev => {
+          const existingItem = prev.find(item => item.id === (sanitizedProduct.productId || sanitizedProduct.id));
+          if (existingItem) {
+            showNotification(`Updated ${sanitizedProduct.name} quantity in cart!`);
+            return prev.map(item =>
+              item.id === (sanitizedProduct.productId || sanitizedProduct.id)
+                ? { 
+                    ...item, 
+                    quantity: apiResponse.quantity,
+                    price: apiResponse.price,
+                    originalPrice: apiResponse.originalPrice || apiResponse.price,
+                    image: apiResponse.imageUrl || item.image
+                  }
+                : item
+            );
+          } else {
+            showNotification(`${sanitizedProduct.name} added to cart!`);
+            return [...prev, {
+              id: apiResponse.productId,
+              name: apiResponse.name,
+              image: apiResponse.imageUrl,
+              price: apiResponse.price,
+              originalPrice: apiResponse.originalPrice || apiResponse.price,
+              quantity: apiResponse.quantity,
+              variant: sanitizedProduct.variant || 'Default',
+              category: sanitizedProduct.category,
+              brand: sanitizedProduct.brand
+            }];
+          }
+        });
+      } catch (error) {
+        // Do not fallback to local cart; show error notification
+        showNotification(error?.message || 'Failed to add to cart. Please try again.', 'error');
+        return;
+      }
+    } else {
+      // Guest user - use local cart
+      setCartItems(prev => {
+        const existingItem = prev.find(item => item.id === sanitizedProduct.id);
+        // Enforce stock caps if available
+        const currentQty = existingItem ? (parseInt(existingItem.quantity) || 0) : 0;
+        const requestedQty = (parseInt(quantity) || 1);
+        let newQty = currentQty + requestedQty;
+        if (availableStock !== null && newQty > parseInt(availableStock)) {
+          showNotification('Stock limit exceeded', 'error');
+          newQty = parseInt(availableStock);
+        }
+
+        if (existingItem) {
+          showNotification(`Updated ${sanitizedProduct.name} quantity in cart!`);
+          return prev.map(item =>
+            item.id === sanitizedProduct.id
+              ? { ...item, quantity: newQty }
+              : item
+          );
+        } else {
+          showNotification(`${sanitizedProduct.name} added to cart!`);
+          return [...prev, { ...sanitizedProduct, quantity: Math.max(1, Math.min(requestedQty, availableStock ?? requestedQty)) }];
+        }
+      });
+    }
   };
 
-  const updateQuantity = (itemId, newQuantity) => {
+  const updateQuantity = async (itemId, newQuantity) => {
     if (newQuantity <= 0) {
       removeFromCart(itemId);
       return;
@@ -121,10 +225,16 @@ export const CartProvider = ({ children }) => {
         item.id === itemId ? { ...item, quantity: newQuantity } : item
       )
     );
+    if (user?.email) {
+      try { await cartApi.update(user.email, { productId: itemId, quantity: newQuantity }); } catch {}
+    }
   };
 
-  const removeFromCart = (itemId) => {
+  const removeFromCart = async (itemId) => {
     setCartItems(prev => prev.filter(item => item.id !== itemId));
+    if (user?.email) {
+      try { await cartApi.remove(user.email, { productId: itemId }); } catch {}
+    }
   };
 
   const saveForLater = (itemId) => {
@@ -160,20 +270,37 @@ export const CartProvider = ({ children }) => {
     return cartItems.reduce((count, item) => count + (parseInt(item.quantity) || 0), 0);
   };
 
-  const addToWishlist = (product) => {
-    setWishlistItems(prev => {
-      const existingItem = prev.find(item => item.id === product.id);
-      if (existingItem) {
-        showNotification(`${product.name} is already in wishlist!`, 'error');
-        return prev;
-      } else {
+  const addToWishlist = async (product) => {
+    // Avoid dups in UI
+    const already = wishlistItems.some(w => w.id === product.id);
+    if (already) {
+      showNotification(`${product.name} is already in wishlist!`, 'error');
+      return;
+    }
+    if (user?.email) {
+      try {
+        await wishlistApi.add(user.email, { productId: product.id });
         showNotification(`${product.name} added to wishlist!`);
-        return [...prev, product];
+        setWishlistItems(prev => [...prev, { inStock: true, ...product }]);
+        return;
+      } catch (e) {
+        showNotification(e?.message || 'Failed to add to wishlist', 'error');
+        return;
       }
-    });
+    }
+    // Guest fallback to local storage
+    showNotification(`${product.name} added to wishlist!`);
+    setWishlistItems(prev => [...prev, { inStock: true, ...product }]);
   };
 
-  const removeFromWishlist = (productId) => {
+  const removeFromWishlist = async (productId) => {
+    if (user?.email) {
+      try {
+        await wishlistApi.remove(user.email, { productId });
+      } catch (e) {
+        showNotification(e?.message || 'Failed to remove from wishlist', 'error');
+      }
+    }
     setWishlistItems(prev => {
       const product = prev.find(item => item.id === productId);
       if (product) {

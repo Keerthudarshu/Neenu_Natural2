@@ -1,26 +1,19 @@
-
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Shield } from 'lucide-react';
 import dataService from '../../services/dataService';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const AdminLogin = () => {
-  const [formData, setFormData] = useState({
-    username: 'admin',
-    password: 'admin123'
-  });
-  const [showPassword, setShowPassword] = useState(false);
+  const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
     setError('');
   };
 
@@ -28,16 +21,23 @@ const AdminLogin = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     try {
-      // For admin, we'll use email authentication or check for admin username
-      const user = dataService.authenticate(formData.username === 'admin' ? 'admin@neenusnatural.com' : formData.username, formData.password);
-      
-      if (user && user.role === 'admin') {
-        localStorage.setItem('adminUser', JSON.stringify(user));
-        navigate('/admin-panel');
+      const res = await fetch('http://localhost:8080/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const role = (data?.role || '').toLowerCase();
+        if (role === 'admin') {
+          localStorage.setItem('adminUser', JSON.stringify(data));
+          navigate('/admin-panel');
+        } else {
+          setError('You are not authorized as admin.');
+        }
       } else {
-        setError('Invalid credentials or insufficient permissions');
+        setError('Invalid credentials');
       }
     } catch (err) {
       setError('Login failed. Please try again.');
@@ -47,90 +47,66 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center">
-          <div className="mx-auto h-12 w-12 bg-primary rounded-full flex items-center justify-center">
-            <Shield className="h-6 w-6 text-primary-foreground" />
+    <div className="min-h-screen bg-background flex items-center justify-center py-10 px-4">
+      <div className="w-full max-w-md">
+        <div className="bg-card border border-border rounded-xl shadow-sm p-8">
+          <div className="text-center mb-6">
+            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+              <Shield className="text-primary" size={22} />
+            </div>
+            <h1 className="font-heading text-2xl font-semibold text-foreground">Admin Login</h1>
+            <p className="font-body text-sm text-muted-foreground mt-1">Access the admin panel</p>
           </div>
-          <h2 className="mt-6 text-3xl font-heading font-bold text-foreground">
-            Admin Login
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Sign in to access the admin panel
-          </p>
-        </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <Input
+              label="Admin Email"
+              name="email"
+              type="email"
+              placeholder="admin@neenusnatural.com"
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
+
             <div>
-              <label htmlFor="username" className="block text-sm font-body font-medium text-foreground">
-                Username
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium text-foreground">Password</label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center"
+                >
+                  {showPassword ? <><EyeOff size={14} className="mr-1"/> Hide</> : <><Eye size={14} className="mr-1"/> Show</>}
+                </button>
+              </div>
               <Input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                required
-                value={formData.username}
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                value={formData.password}
                 onChange={handleChange}
-                className="mt-1"
-                placeholder="Enter admin username"
+                required
               />
             </div>
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-body font-medium text-foreground">
-                Password
-              </label>
-              <div className="mt-1 relative">
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="pr-10"
-                  placeholder="Enter password"
-                />
-                <button
-                  type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 text-muted-foreground" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-muted-foreground" />
-                  )}
-                </button>
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-600 rounded-md p-3 font-body text-sm">
+                {error}
               </div>
+            )}
+
+            <Button type="submit" className="w-full" loading={loading} iconName="LogIn" disabled={loading}>
+              {loading ? 'Signing in...' : 'Sign in'}
+            </Button>
+
+            <div className="text-center pt-2">
+              <p className="font-caption text-xs text-muted-foreground">
+                Tip: Ensure your admin account has role = 'admin'
+              </p>
             </div>
-          </div>
-
-          {error && (
-            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3">
-              <p className="text-sm text-destructive">{error}</p>
-            </div>
-          )}
-
-          <div className="bg-muted/50 border rounded-lg p-4">
-            <h3 className="text-sm font-medium text-foreground mb-2">Demo Credentials:</h3>
-            <p className="text-sm text-muted-foreground">Username: admin</p>
-            <p className="text-sm text-muted-foreground">Password: admin123</p>
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={loading}
-          >
-            {loading ? 'Signing in...' : 'Sign in'}
-          </Button>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
 import React from 'react';
+import Image from '../../../components/AppImage';
 import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 
-const DashboardOverview = ({ user, recentOrders, loyaltyPoints }) => {
+const DashboardOverview = ({ user, recentOrders, loyaltyPoints, wishlistCount }) => {
   const quickActions = [
     {
       title: 'Track Order',
@@ -37,18 +38,18 @@ const DashboardOverview = ({ user, recentOrders, loyaltyPoints }) => {
       icon: 'Package',
       color: 'text-primary'
     },
-    {
-      label: 'Total Spent',
-      value: `₹${user?.totalSpent || 0}`,
-      icon: 'CreditCard',
-      color: 'text-primary'
-    },
-    {
-      label: 'Total Saved',
-      value: `₹${user?.totalSaved || 0}`,
-      icon: 'Wallet',
-      color: 'text-success'
-    },
+    // {
+    //   label: 'Total Spent',
+    //   value: `₹${user?.totalSpent || 0}`,
+    //   icon: 'CreditCard',
+    //   color: 'text-primary'
+    // },
+    // {
+    //   label: 'Total Saved',
+    //   value: `₹${user?.totalSaved || 0}`,
+    //   icon: 'Wallet',
+    //   color: 'text-success'
+    // },
     {
       label: 'Cart Items',
       value: user?.cartItemCount || 0,
@@ -63,7 +64,7 @@ const DashboardOverview = ({ user, recentOrders, loyaltyPoints }) => {
     },
     {
       label: 'Wishlist Items',
-      value: user?.wishlistCount || 0,
+      value: typeof wishlistCount === 'number' ? wishlistCount : (user?.wishlistCount || 0),
       icon: 'Heart',
       color: 'text-destructive'
     }
@@ -97,7 +98,7 @@ const DashboardOverview = ({ user, recentOrders, loyaltyPoints }) => {
         ))}
       </div>
       {/* Quick Actions */}
-      <div>
+      {/* <div>
         <h2 className="font-heading text-lg font-semibold text-foreground mb-4">
           Quick Actions
         </h2>
@@ -121,24 +122,24 @@ const DashboardOverview = ({ user, recentOrders, loyaltyPoints }) => {
             </button>
           ))}
         </div>
-      </div>
+      </div> */}
       {/* Recent Orders */}
       <div>
-        <div className="flex items-center justify-between mb-4">
+        {/* <div className="flex items-center justify-between mb-4">
           <h2 className="font-heading text-lg font-semibold text-foreground">
             Recent Orders
           </h2>
           <Button variant="outline" size="sm">
             View All Orders
           </Button>
-        </div>
+        </div> */}
         <div className="space-y-3">
           {recentOrders?.slice(0, 3)?.map((order) => (
             <div key={order?.id} className="bg-card border border-border rounded-lg p-4">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center space-x-3">
                   <div className="w-10 h-10 bg-muted rounded-lg overflow-hidden">
-                    <img
+                    <Image
                       src={order?.items?.[0]?.image}
                       alt={order?.items?.[0]?.name}
                       className="w-full h-full object-cover"
